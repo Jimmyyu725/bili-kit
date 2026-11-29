@@ -505,7 +505,9 @@
       return;
     }
 
-    if (payload.status === "error" && !youtubeTracks.size) {
+    // "ready" comes after every caption the page could fetch; if none of them
+    // parsed into a track, the files were empty or unusable.
+    if ((payload.status === "error" || payload.status === "ready") && !youtubeTracks.size) {
       publishState({
         source: "youtube",
         videoId,

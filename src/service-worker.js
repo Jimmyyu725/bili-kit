@@ -209,5 +209,36 @@ function notifyBilibiliNavigation(details) {
   chrome.tabs.sendMessage(details.tabId, { type: "BILIBILI_NAVIGATION" }).catch(() => {});
 }
 
+// The pages the content scripts run on, as listed in the manifest.
+function isContentScriptPage(url) {
+  try {
+    const { protocol, hostname } = new URL(url);
+    return protocol === "https:" && ["bilibili.com", "youtube.com"].some((domain) =>
+      hostname === domain || hostname.endsWith(`.${domain}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Without the "tabs" permission, tabs.onUpdated leaves out the URL of sites
+// outside host_permissions, so leaving for one of them is only seen here. No
+// content script runs there to replace the old video's state.
+async function clearStateOnOtherSites(details) {
+  if (details.frameId !== 0 || isContentScriptPage(details.url)) return;
+  await chrome.storage.session.remove([stateKey(details.tabId), commentStateKey(details.tabId)]);
+  const tab = await chrome.tabs.get(details.tabId).catch(() => null);
+  if (tab?.active) {
+    await broadcast({
+      type: "ACTIVE_TAB_STATE",
+      tabId: details.tabId,
+      windowId: tab.windowId,
+      state: null,
+      commentCopyState: null
+    });
+  }
+}
+
 chrome.webNavigation.onCommitted.addListener(notifyBilibiliNavigation);
+chrome.webNavigation.onCommitted.addListener(clearStateOnOtherSites);
 chrome.webNavigation.onHistoryStateUpdated.addListener(notifyBilibiliNavigation);

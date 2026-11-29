@@ -276,8 +276,18 @@
       }
       const first = fragments[groupStart];
       const last = fragments[groupEnd - 1];
-      const bytes = await readRange(first.offset, last.offset + last.size - 1);
-      const parsed = parseFragments(bytes, first.offset);
+      let bytes;
+      let parsed;
+      try {
+        bytes = await readRange(first.offset, last.offset + last.size - 1);
+        parsed = parseFragments(bytes, first.offset);
+      } catch (error) {
+        // Fail like a slice does: queued slices are skipped, and the ones
+        // already sent finish (and are cached) before the run rejects.
+        throwIfAborted(signal);
+        failed ||= error;
+        break;
+      }
       trackId ||= parsed.trackId;
       pending = pending.concat(parsed.samples);
 

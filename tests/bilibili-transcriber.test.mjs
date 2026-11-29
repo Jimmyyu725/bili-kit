@@ -194,6 +194,52 @@ function createTranscriber() {
 }
 
 {
+  // Cancel, then continue while slices are still with OpenAI: the new run waits
+  // for those answers instead of paying for the same slices again.
+  const cache = new Map();
+  const requested = [];
+  const pending = [];
+  const transcribeChunk = async ({ audio: segment }) => {
+    const { samples } = parseFragments(segment.subarray(audio.init.length));
+    requested.push(samples[0].time);
+    await new Promise((resolve) => pending.push(resolve));
+    return `片段${samples[0].time / SAMPLE_DURATION}。`;
+  };
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  const cancelled = new AbortController();
+  const firstRun = transcribe({
+    videoId: "BV1xx411c7mD",
+    cache,
+    signal: cancelled.signal,
+    fetchImpl: createFetch().fetchImpl,
+    decodeAudio,
+    transcribeChunk
+  }).then(() => "finished", (error) => error.name);
+  while (requested.length < 4) await tick();
+  cancelled.abort();
+
+  let resumed = false;
+  const secondRun = transcribe({
+    videoId: "BV1xx411c7mD",
+    cache,
+    fetchImpl: createFetch().fetchImpl,
+    decodeAudio,
+    transcribeChunk
+  }).finally(() => { resumed = true; });
+  // The first run's requests are still unanswered when the new run reaches them.
+  for (let index = 0; index < 50; index += 1) await tick();
+  while (!resumed) {
+    pending.splice(0).forEach((resolve) => resolve());
+    await tick();
+  }
+  const result = await secondRun;
+  assert.equal(await firstRun, "AbortError");
+  assert.equal(new Set(requested).size, requested.length, "no slice is sent twice");
+  assert.equal(requested.length, PAUSES.length + 1);
+  assert.equal(result.captions.length, PAUSES.length + 1);
+}
+
+{
   // Transient errors are retried with backoff; permanent ones are not.
   const waits = [];
   let attempts = 0;

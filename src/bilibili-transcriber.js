@@ -20,6 +20,9 @@
   const CONCURRENCY = 4;
   const RETRY_DELAYS = [1500, 4000, 9000];
   const DECODE_SAMPLE_RATE = 8000;
+  // Requests still waiting for OpenAI, per cache. A run cancelled mid-request
+  // cannot stop them, so a resumed run with the same cache waits for them.
+  const inflightByCache = new WeakMap();
 
   function throwIfAborted(signal) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -146,7 +149,8 @@
     throw error;
   }
 
-  // `cache` (a Map) keeps finished slices so a retry never pays for them twice.
+  // `cache` (a Map) keeps finished slices, and slices still in flight are
+  // shared, so a retry never pays for them twice.
   async function transcribe({
     videoId,
     pageNumber = 1,
@@ -186,6 +190,8 @@
     const results = {};
     const tasks = [];
     const limiter = createLimiter(CONCURRENCY);
+    if (!inflightByCache.has(cache)) inflightByCache.set(cache, new Map());
+    const inflight = inflightByCache.get(cache);
     let failed = null;
     let loadedSeconds = 0;
     let doneSeconds = 0;
@@ -212,6 +218,25 @@
       }
     }
 
+    async function requestShared(cacheKey, segment) {
+      for (;;) {
+        let job = inflight.get(cacheKey);
+        const shared = Boolean(job);
+        if (!job) {
+          job = requestText(segment).finally(() => {
+            if (inflight.get(cacheKey) === job) inflight.delete(cacheKey);
+          });
+          inflight.set(cacheKey, job);
+        }
+        try {
+          return await job;
+        } catch (error) {
+          // The cancelled run gave up waiting to retry; ask again here.
+          if (!shared || error?.name !== "AbortError" || signal?.aborted) throw error;
+        }
+      }
+    }
+
     function queueChunk(samples, startSeconds, endSeconds) {
       const chunkIndex = chunkCount;
       chunkCount += 1;
@@ -230,7 +255,7 @@
           // Digital silence has nothing to transcribe.
           text = decoded && slice.every((level) => level < 1e-4)
             ? ""
-            : await requestText(buildSegment(init, samples, { trackId, sequence: chunkIndex + 1 }));
+            : await requestShared(cacheKey, buildSegment(init, samples, { trackId, sequence: chunkIndex + 1 }));
           cache.set(cacheKey, text);
         }
         results[chunkIndex] = captionsForChunk({ text, startMs, endMs, energy: decoded ? slice : null });

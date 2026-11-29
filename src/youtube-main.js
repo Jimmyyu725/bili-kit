@@ -130,6 +130,9 @@
     const playerResponse = getPlayerResponse();
     const playerVideoId = String(playerResponse?.videoDetails?.videoId || "");
     if (!pageVideoId || !playerVideoId || pageVideoId !== playerVideoId) return;
+    // A directly opened watch page carries its chapters inline instead of
+    // fetching /youtubei/v1/next. publishChapters ignores data for another video.
+    if (latestChapters?.videoId !== pageVideoId) publishChapters(window.ytInitialData);
 
     const tracks = getYouTubeCaptionTracks(playerResponse);
     const signature = `${playerVideoId}:${tracks.map((track) => track.url).join("|")}`;

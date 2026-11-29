@@ -180,21 +180,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   await broadcast({
     type: "ACTIVE_TAB_STATE",
     tabId,
+    windowId,
     state: await getState(tabId),
     commentCopyState: await getCommentCopyState(tabId)
   });
 });
 
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (!changeInfo.url) return;
   await chrome.storage.session.remove([stateKey(tabId), commentStateKey(tabId)]);
-  const activeTab = await getActiveTab();
-  if (activeTab?.id === tabId) {
-    await broadcast({ type: "ACTIVE_TAB_STATE", tabId, state: null, commentCopyState: null });
+  // Each window has its own side panel, showing that window's active tab.
+  if (tab?.active) {
+    await broadcast({ type: "ACTIVE_TAB_STATE", tabId, windowId: tab.windowId, state: null, commentCopyState: null });
   }
   await chrome.tabs.sendMessage(tabId, { type: "BILIBILI_NAVIGATION" }).catch(() => {});
 });

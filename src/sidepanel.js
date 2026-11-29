@@ -87,6 +87,7 @@
     const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     let activeTabId = null;
+    let panelWindowId = null;
     let currentState = null;
     let currentTrackId = "";
     let currentTimeMs = 0;
@@ -703,7 +704,8 @@
         currentState = message.state;
         renderState();
       }
-      if (message?.type === "ACTIVE_TAB_STATE") {
+      // Tab switches in other windows belong to those windows' side panels.
+      if (message?.type === "ACTIVE_TAB_STATE" && (panelWindowId == null || message.windowId === panelWindowId)) {
         activeTabId = message.tabId;
         currentState = message.state;
         currentTrackId = "";
@@ -719,7 +721,10 @@
         highlightCurrentCaption();
       }
     };
-    if (!embedded) chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+    if (!embedded) {
+      chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+      chrome.windows.getCurrent().then(({ id }) => { panelWindowId = id; }).catch(() => {});
+    }
 
     chrome.storage.local.get(FONT_SIZE_STORAGE)
       .then((stored) => applyFontSize(Number(stored[FONT_SIZE_STORAGE])))

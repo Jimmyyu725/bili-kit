@@ -422,7 +422,8 @@
     if (!videoId || (payload.videoId && payload.videoId !== videoId)) return;
     if (currentYouTubeVideoId && currentYouTubeVideoId !== videoId) {
       youtubeTracks.clear();
-      youtubeChapters = [];
+      // The new video's chapters can arrive before its first caption file.
+      if (youtubeChaptersVideoId !== videoId) youtubeChapters = [];
     }
     currentYouTubeVideoId = videoId;
 

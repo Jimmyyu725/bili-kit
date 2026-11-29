@@ -699,6 +699,9 @@
           status: "error",
           message: response?.error || "无法开始读取评论。"
         });
+        // A repeated failure has the same text, which setCommentCopyState
+        // treats as already shown; this click still needs an answer.
+        showToast(commentCopyState.message);
       }
     });
     elements.downloadSrtButton.addEventListener("click", () => {

@@ -78,9 +78,22 @@
     }, "*");
   }
 
+  // The player's own caption requests carry no track info. Match them to the
+  // track list so they replace that track instead of listing it twice.
+  function findTrack(url) {
+    const params = new URL(url, location.href).searchParams;
+    if (params.get("tlang")) return undefined;
+    return getYouTubeCaptionTracks(getPlayerResponse()).find((track) => {
+      const trackParams = new URL(track.url, location.href).searchParams;
+      return ["v", "lang", "kind", "name"].every((key) =>
+        (trackParams.get(key) || "") === (params.get(key) || "")
+      );
+    });
+  }
+
   function publish(url, responseText, track) {
     if (!url || !responseText) return;
-    publishPayload(createPayload(url, responseText, track));
+    publishPayload(createPayload(url, responseText, track || findTrack(url)));
   }
 
   function publishTrackStatus(videoId, status, count = 0) {

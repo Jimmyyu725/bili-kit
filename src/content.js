@@ -314,12 +314,16 @@
     clearTimeout(bilibiliRetryTimer);
     bilibiliRetryTimer = null;
     currentBilibiliPageKey = identity.pageKey;
-    commentCopyController.startLoading().catch((error) => {
-      publishCommentCopyState({
-        status: "error",
-        message: `评论读取失败：${error instanceof Error ? error.message : "未知错误"}`
-      }).catch(() => {});
-    });
+    // Background caption retries leave comments alone; a failed comment load
+    // only starts again on a page change or an explicit refresh.
+    if (!silent) {
+      commentCopyController.startLoading().catch((error) => {
+        publishCommentCopyState({
+          status: "error",
+          message: `评论读取失败：${error instanceof Error ? error.message : "未知错误"}`
+        }).catch(() => {});
+      });
+    }
 
     bilibiliSilentRetry = silent && Boolean(bilibiliBase);
     if (!bilibiliSilentRetry) {

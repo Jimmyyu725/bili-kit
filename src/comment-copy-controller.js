@@ -20,6 +20,8 @@
         canRetry: Boolean(state?.canRetry),
         complete: Boolean(state?.complete),
         limitReached: Boolean(state?.limitReached),
+        // Set on copy results, so the panel can show a repeated identical one.
+        ...(state?.noticeId ? { noticeId: state.noticeId } : {}),
         ...(traffic ? { traffic: { ...traffic } } : {})
       };
       return publishState(lastState);
@@ -208,6 +210,7 @@
         limitReached: currentSnapshot.limitReached,
         canCopy: true,
         canRetry: !copied,
+        noticeId: currentCopyToken,
         message: copied
           ? getCopySuccessMessage(copiedSnapshot, currentSnapshot, status)
           : "复制失败，请再次点击复制。"

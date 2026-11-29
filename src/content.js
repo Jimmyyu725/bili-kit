@@ -87,6 +87,7 @@
       canRetry: Boolean(state?.canRetry),
       complete: Boolean(state?.complete),
       limitReached: Boolean(state?.limitReached),
+      noticeId: Number(state?.noticeId) || 0,
       traffic: globalThis.CaptionLiteCommentTraffic.normalize(state?.traffic)
     };
     embeddedPanel?.setCommentCopyState(latestCommentCopyState);

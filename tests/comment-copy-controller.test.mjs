@@ -444,4 +444,44 @@ await import("../src/comment-traffic.js");
   assert.equal(states.at(-1).traffic, undefined);
 }
 
+{
+  // Copying the same result twice gives the same message, so each copy result
+  // carries its own noticeId for the panel to tell them apart.
+  const pageKey = "notice:1";
+  const request = deferred();
+  const states = [];
+  let callbacks;
+  const copyResults = [true, true, false, false];
+  const controller = createController({
+    getPageKey: () => pageKey,
+    loadComments: (_pageKey, options) => {
+      callbacks = options;
+      return request.promise;
+    },
+    copyText: async () => copyResults.shift(),
+    publishState: (state) => states.push(state)
+  });
+  const loading = controller.startLoading();
+  await Promise.resolve();
+  callbacks.onSnapshot({ pageKey, count: 3, text: "all", complete: true });
+  request.resolve({ pageKey, count: 3, text: "all", complete: true });
+  await loading;
+  assert.equal(states.at(-1).noticeId, undefined, "progress is not a copy result");
+
+  const results = [];
+  for (let index = 0; index < 4; index += 1) {
+    await controller.copyCurrent();
+    results.push(states.at(-1));
+  }
+  assert.deepEqual(results.map((state) => state.message), [
+    "已复制全部 3 条评论。",
+    "已复制全部 3 条评论。",
+    "复制失败，请再次点击复制。",
+    "复制失败，请再次点击复制。"
+  ]);
+  const ids = results.map((state) => state.noticeId);
+  assert.ok(ids.every((id) => id > 0));
+  assert.equal(new Set(ids).size, 4, "every copy result is a new notice");
+}
+
 console.log("Comment copy controller checks passed.");

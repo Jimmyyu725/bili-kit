@@ -37,6 +37,21 @@ async function broadcast(message) {
   }
 }
 
+// Stores a tab's latest state, then passes it on to the side panel. Writes
+// over the storage.session quota fail; the panel still gets the update, and
+// the older stored copy is dropped so GET_ACTIVE_STATE cannot return it.
+async function storeAndBroadcast(key, message) {
+  let error = null;
+  try {
+    await chrome.storage.session.set({ [key]: message.state });
+  } catch (caught) {
+    error = caught;
+    await chrome.storage.session.remove(key).catch(() => {});
+  }
+  await broadcast(message);
+  return error ? { success: false, error: error.message } : { success: true };
+}
+
 async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   return tab || null;
@@ -114,10 +129,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === "CAPTIONS_UPDATED" && sender.tab?.id != null) {
     const tabId = sender.tab.id;
-    chrome.storage.session.set({ [stateKey(tabId)]: message.state })
-      .then(() => broadcast({ type: "CAPTIONS_BROADCAST", tabId, state: message.state }))
-      .then(() => sendResponse({ success: true }))
-      .catch((error) => sendResponse({ success: false, error: error.message }));
+    storeAndBroadcast(stateKey(tabId), { type: "CAPTIONS_BROADCAST", tabId, state: message.state })
+      .then(sendResponse);
     return true;
   }
 
@@ -133,10 +146,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === "COMMENTS_COPY_STATE" && sender.tab?.id != null) {
     const tabId = sender.tab.id;
-    chrome.storage.session.set({ [commentStateKey(tabId)]: message.state })
-      .then(() => broadcast({ type: "COMMENTS_COPY_STATE", tabId, state: message.state }))
-      .then(() => sendResponse({ success: true }))
-      .catch((error) => sendResponse({ success: false, error: error.message }));
+    storeAndBroadcast(commentStateKey(tabId), { type: "COMMENTS_COPY_STATE", tabId, state: message.state })
+      .then(sendResponse);
     return true;
   }
 

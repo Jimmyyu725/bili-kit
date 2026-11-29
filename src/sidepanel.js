@@ -89,6 +89,9 @@
     let activeTabId = null;
     let panelWindowId = null;
     let currentState = null;
+    // Embedded: content.js pushes the newest state; the service worker only
+    // holds a copy of it that can be older.
+    let stateSetByHost = false;
     let currentTrackId = "";
     let currentTimeMs = 0;
     let activeRow = null;
@@ -581,7 +584,7 @@
       const response = await sendMessage({ type: "GET_ACTIVE_STATE" });
       activeTabId = response?.tabId ?? null;
       if (!embedded) commentCopyState = normalizeCommentCopyState(response?.commentCopyState);
-      if (!embedded || response?.state) {
+      if (!embedded || (response?.state && !stateSetByHost)) {
         currentState = response?.state ?? null;
         renderState();
       } else {
@@ -736,6 +739,7 @@
 
     return {
       setState(state) {
+        stateSetByHost = true;
         if (state?.videoId !== currentState?.videoId) following = true;
         currentState = state;
         renderState();

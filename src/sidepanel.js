@@ -186,17 +186,21 @@
         canRetry: Boolean(value.canRetry),
         complete: Boolean(value.complete),
         limitReached: Boolean(value.limitReached),
+        noticeId: Number(value.noticeId) || 0,
         traffic: globalThis.CaptionLiteCommentTraffic.normalize(value.traffic)
       };
     }
 
     function setCommentCopyState(state = {}) {
       const previousMessage = commentCopyState.message;
+      const previousNoticeId = commentCopyState.noticeId;
       commentCopyState = normalizeCommentCopyState(state);
       renderCommentCopyButton();
       // Progress stays on the button; only copy results and failures interrupt.
-      const { message, status } = commentCopyState;
-      if (message && message !== previousMessage && (status === "error" || message.includes("复制"))) {
+      // Each copy result has its own noticeId, so copying twice shows twice.
+      const { message, status, noticeId } = commentCopyState;
+      const fresh = message !== previousMessage || (noticeId && noticeId !== previousNoticeId);
+      if (message && fresh && (status === "error" || message.includes("复制"))) {
         showToast(message);
       }
     }

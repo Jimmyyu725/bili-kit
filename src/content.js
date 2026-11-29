@@ -803,6 +803,13 @@
         }
         publishCommentCopyState(latestCommentCopyState).catch(() => {});
       }
+      // The service worker cleared this tab's stored captions on the URL change.
+      // If the video stayed the same, nothing else would send them again.
+      const sameVideo = latestState?.source === "bilibili"
+        ? getBilibiliIdentity()?.pageKey === currentBilibiliPageKey
+        : latestState?.source === "youtube" && Boolean(latestState.videoId)
+          && latestState.videoId === getYouTubeVideoId();
+      if (sameVideo) sendRuntimeMessage({ type: "CAPTIONS_UPDATED", state: latestState });
       sendResponse({ success: true });
       return;
     }

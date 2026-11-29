@@ -11,6 +11,7 @@
   const EXTENSION_SOURCE = "caption-lite-extension";
   const youtubeTracks = new Map();
   let youtubeChapters = [];
+  let youtubeChaptersVideoId = "";
 
   let currentYouTubeVideoId = "";
   let currentBilibiliPageKey = "";
@@ -453,6 +454,7 @@
     const videoId = getYouTubeVideoId();
     if (!videoId || payload?.videoId !== videoId || !Array.isArray(payload.chapters)) return;
     youtubeChapters = payload.chapters.slice(0, 100);
+    youtubeChaptersVideoId = videoId;
     if (latestState?.source !== "youtube" || latestState.videoId !== videoId) return;
     publishState({
       source: "youtube",
@@ -468,6 +470,11 @@
   function handleYouTubeTracksMessage(payload) {
     const videoId = getYouTubeVideoId();
     if (!videoId || payload?.videoId !== videoId) return;
+    // This message can arrive before the 1 s URL poll notices a new video.
+    if (currentYouTubeVideoId !== videoId) {
+      youtubeTracks.clear();
+      if (youtubeChaptersVideoId !== videoId) youtubeChapters = [];
+    }
     currentYouTubeVideoId = videoId;
 
     if (payload.status === "loading") {

@@ -22,6 +22,7 @@
   let lastUrl = location.href;
   let boundVideo = null;
   let lastPlaybackSentAt = 0;
+  let playbackTimer = null;
   let latestState = null;
   let latestPlaybackMs = 0;
   let latestCommentCopyState = {
@@ -556,7 +557,17 @@
   function emitPlayback() {
     if (!boundVideo) return;
     const now = performance.now();
-    if (now - lastPlaybackSentAt < 300) return;
+    if (now - lastPlaybackSentAt < 300) {
+      // Still send the last position of a burst: a paused video fires no
+      // further timeupdate after quick seeks.
+      playbackTimer ||= setTimeout(() => {
+        playbackTimer = null;
+        emitPlayback();
+      }, 300 - (now - lastPlaybackSentAt));
+      return;
+    }
+    clearTimeout(playbackTimer);
+    playbackTimer = null;
     lastPlaybackSentAt = now;
     latestPlaybackMs = Math.round(boundVideo.currentTime * 1000);
     embeddedPanel?.setPlayback(latestPlaybackMs);

@@ -515,7 +515,9 @@
 
     function highlightCurrentCaption(forceScroll = false) {
       const rows = [...elements.captionList.querySelectorAll(".caption-row")];
-      const nextRow = rows.find((row) => {
+      // Auto-generated YouTube lines stay on screen into the next line, so
+      // rows overlap; the one that started last is the one being spoken.
+      const nextRow = rows.findLast((row) => {
         const startMs = Number(row.dataset.startMs);
         const endMs = Number(row.dataset.endMs);
         return currentTimeMs >= startMs && currentTimeMs < endMs;

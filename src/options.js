@@ -23,6 +23,12 @@
         headers: { Authorization: `Bearer ${apiKey}` }
       });
       if (response.ok) return { ok: true, message: `已保存，Key 可以使用 ${MODEL}。` };
+      // A restricted key may be allowed to transcribe but not to read model
+      // details, which is all this check asks for. Save it unverified.
+      const data = await response.json().catch(() => null);
+      if (response.status === 403 || /missing scopes|insufficient permissions/i.test(String(data?.error?.message || ""))) {
+        return { ok: null, message: `已保存，但这个 Key 没有读取模型信息的权限，无法确认能否使用 ${MODEL}。` };
+      }
       if (response.status === 401) return { ok: false, message: "这个 Key 无效，没有保存。请检查后重试。" };
       return { ok: false, message: `这个 Key 无法使用 ${MODEL}（HTTP ${response.status}），没有保存。` };
     } catch {

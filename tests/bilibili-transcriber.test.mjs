@@ -240,6 +240,41 @@ function createTranscriber() {
 }
 
 {
+  // The last audio group fails on every mirror. Slices still queued are not
+  // sent, and the ones already sent are cached before the run gives up.
+  const cache = new Map();
+  const { fetchImpl: audioFetch } = createFetch();
+  const fetchImpl = async (url, options = {}) => {
+    const start = Number(/^bytes=(\d+)-/.exec(options.headers?.Range || "")?.[1]);
+    if (start > audio.file.length * 0.7) return { ok: false, status: 403 };
+    return audioFetch(url, options);
+  };
+  let sent = 0;
+  let sentWhenFailed = null;
+  await assert.rejects(
+    transcribe({
+      videoId: "BV1xx411c7mD",
+      cache,
+      fetchImpl,
+      decodeAudio,
+      transcribeChunk: async () => {
+        sent += 1;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return "好。";
+      }
+    }).catch((error) => {
+      sentWhenFailed = sent;
+      throw error;
+    }),
+    /音频下载 HTTP 403/
+  );
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(sentWhenFailed > 0);
+  assert.equal(sent, sentWhenFailed, "nothing is sent after the run has failed");
+  assert.equal(cache.size, sent, "every slice that was paid for is kept for the retry");
+}
+
+{
   // Transient errors are retried with backoff; permanent ones are not.
   const waits = [];
   let attempts = 0;
